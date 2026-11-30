@@ -166,7 +166,7 @@ function build(C) {
     headline: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 14, marginTop: 18, maxWidth: 640 },
     word: { ...t, fontSize: 52, fontWeight: '300', lineHeight: 64, letterSpacing: -1.5 },
     accent: { color: C.red, fontWeight: '500', textShadowColor: 'rgba(232,33,39,0.6)', textShadowRadius: 24 },
-    sub: { ...t, color: C.dim, fontSize: 16, lineHeight: 26, textAlign: 'center', marginTop: 22 },
+    sub: { ...t, color: C.dim, fontSize: 16, lineHeight: 26, textAlign: 'center', marginTop: 22, maxWidth: 480, alignSelf: 'center' },
 
     ctaWrap: { marginTop: 44, alignItems: 'center', justifyContent: 'center' },
     ctaRing: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 999, borderWidth: 1, borderColor: C.text },

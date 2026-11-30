@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
+    <!-- viewport-fit=cover 는 쓰지 않는다: 아이폰 홈 화면 웹앱에서 화면이 시계·배터리 줄 밑까지 올라가 글자가 겹친다 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
     <title>%WEB_TITLE%</title>
     <!-- 홈 화면에 추가하면 주소창 없는 앱처럼 열린다(웹앱). 아이폰은 이렇게 설치해야 푸시를 받을 수 있다. -->
     <link rel="manifest" href="/manifest.json" />
@@ -12,7 +13,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="SafeWatch" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- 상태 표시줄은 자기 자리를 차지하는 검은 띠 (앱 기본이 어두운 화면이라) -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       html,
@@ -21,6 +23,9 @@
       }
       body {
         overflow: hidden;
+        /* 한글을 단어 단위로 줄바꿈 ("횡이 / 동" 처럼 글자 중간에서 끊기지 않게). 너무 긴 단어만 어쩔 수 없이 자른다 */
+        word-break: keep-all;
+        overflow-wrap: anywhere;
       }
       #root {
         display: flex;

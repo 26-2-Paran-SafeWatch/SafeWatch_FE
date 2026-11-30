@@ -88,7 +88,7 @@ function Header({ events, error, user, onLogout, onAddDevice, alert, onAlert }) 
             </Pressable>
           )}
           <Pressable onPress={onAddDevice} hitSlop={8}>
-            <Text style={s.logout}>+ DEVICE</Text>
+            <Text style={s.logout}>DEVICES</Text>
           </Pressable>
           <Pressable onPress={onLogout} hitSlop={8}>
             <Text style={s.logout}>LOGOUT</Text>
@@ -121,7 +121,7 @@ function Skeleton() {
 }
 
 // fresh: 화면을 연 뒤에 새로 들어온 이벤트. 맨 위로 미끄러져 들어오며 빨갛게 번쩍인다.
-function EventCard({ event, index, fresh, onPress }) {
+function EventCard({ event, index, fresh, deviceName, onPress }) {
   const { s } = useTheme();
   const enter = useRef(new Animated.Value(0)).current;
   const bar = useRef(new Animated.Value(0)).current;
@@ -166,7 +166,7 @@ function EventCard({ event, index, fresh, onPress }) {
           <View style={s.body}>
             <Text style={[s.tag, { color }]}>{risk.tag}</Text>
             <Text style={s.riskType}>{risk.label}</Text>
-            <Text style={s.meta}>{level.label} · {formatTime(event.detectedAt)}</Text>
+            <Text style={s.meta}>{level.label} · {formatTime(event.detectedAt)}{deviceName ? ` · ${deviceName}` : ''}</Text>
           </View>
           <View style={[s.pill, { borderColor: status.color }]}>
             <Text style={[s.pillText, { color: status.color }]}>{status.label}</Text>
@@ -189,13 +189,14 @@ function Events({ user, onLogout }) {
   const [refreshing, setRefreshing] = useState(false);
   const [openId, setOpenId] = useState(null); // 상세 화면에 띄운 이벤트 id
   const [devices, setDevices] = useState(null); // 내 장치. 서버는 내 장치가 보낸 이벤트만 준다
-  const [adding, setAdding] = useState(false); // + DEVICE 로 등록 카드를 연 상태
+  const [adding, setAdding] = useState(false); // DEVICES 로 내 장치 카드를 연 상태
   const known = useRef(null); // 지금까지 받은 이벤트 id
   const fresh = useRef(new Set()); // 첫 로딩 이후에 새로 생긴 id
 
   // 장치는 바뀔 일이 드물어 처음 한 번만 받는다(5초 갱신에 넣지 않음)
   useEffect(() => { api('/api/devices').then(setDevices).catch(() => {}); }, []);
   const noDevice = devices?.length === 0;
+  const deviceOf = (event) => devices?.find((d) => d.id === event.deviceId); // 이벤트에 장치 이름을 붙여 보여준다
 
   // 푸시 알림 상태 + 알림을 눌러 들어오면 그 이벤트 상세를 연다
   const [alert, setAlert] = useState(null);
@@ -254,7 +255,8 @@ function Events({ user, onLogout }) {
         data={events ?? []}
         keyExtractor={(e) => e.id}
         renderItem={({ item, index }) => (
-          <EventCard event={item} index={index} fresh={fresh.current.has(item.id)} onPress={() => setOpenId(item.id)} />
+          <EventCard event={item} index={index} fresh={fresh.current.has(item.id)} deviceName={deviceOf(item)?.name}
+            onPress={() => setOpenId(item.id)} />
         )}
         ListHeaderComponent={(
           <>
@@ -262,12 +264,17 @@ function Events({ user, onLogout }) {
               alert={alert} onAlert={onAlert} />
             {(noDevice || adding) && (
               <DeviceRegister
+                devices={devices}
                 onCancel={noDevice ? null : () => setAdding(false)}
                 onDone={(device) => {
                   // 같은 코드를 다시 등록하면(이름 변경) 기존 것을 갈아끼운다
                   setDevices((list) => [...(list ?? []).filter((x) => x.id !== device.id), device]);
                   setAdding(false);
                   load(); // 등록 전에 그 장치가 보낸 이벤트까지 바로 보인다
+                }}
+                onReleased={(device) => {
+                  setDevices((list) => list.filter((x) => x.id !== device.id));
+                  setEvents((list) => list?.filter((e) => e.deviceId !== device.id) ?? list);
                 }}
               />
             )}
@@ -284,6 +291,7 @@ function Events({ user, onLogout }) {
       {opened && (
         <EventDetail
           event={opened}
+          device={deviceOf(opened)}
           onBack={() => setOpenId(null)}
           onChange={(updated) => setEvents((list) => list.map((e) => (e.id === updated.id ? updated : e)))}
         />

@@ -79,7 +79,7 @@ export default function Landing({ onStart }) {
 
         <Rise delay={wordsDone}>
           <Text style={l.sub}>
-            차량 카메라와 Edge AI가 전방 차량의 음주·난폭운전을{'\n'}실시간으로 감지하고, 위험을 바로 알려드립니다.
+            차량 카메라와 Edge AI가 전방 차량의 음주⁠·⁠난폭운전을 실시간으로 감지하고, 위험을 바로 알려드립니다.
           </Text>
         </Rise>
 

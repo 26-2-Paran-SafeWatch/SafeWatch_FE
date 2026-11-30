@@ -150,7 +150,7 @@ function ActionButton({ title, color, filled, busy, onPress }) {
   );
 }
 
-export default function EventDetail({ event, onBack, onChange }) {
+export default function EventDetail({ event, device, onBack, onChange }) {
   const { C, s, d } = useTheme();
   const { width } = useWindowDimensions();
   const slide = useRef(new Animated.Value(0)).current;
@@ -221,7 +221,7 @@ export default function EventDetail({ event, onBack, onChange }) {
             label="LOCATION"
             value={event.latitude != null ? `${event.latitude.toFixed(4)}, ${event.longitude.toFixed(4)}` : '위치 없음'}
           />
-          <Info label="DEVICE" value={event.deviceId.slice(0, 8).toUpperCase()} />
+          <Info label="DEVICE" value={device ? `${device.name} · ${device.code}` : '-'} />
         </View>
 
         {error && <Text style={[s.errorText, { marginBottom: 12 }]}>{error}</Text>}
