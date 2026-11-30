@@ -7,6 +7,7 @@ import DeviceRegister from './DeviceRegister';
 import EventDetail from './EventDetail';
 import Landing from './Landing';
 import Login from './Login';
+import { disablePush, enablePush, onOpenEvent, pushState } from './push';
 import { THEMES, ThemeContext, useTheme, useTimeMode } from './styles';
 
 // 숫자가 바뀌면 이전 값에서 새 값까지 올라가며 보여준다.
@@ -63,8 +64,11 @@ function Stat({ value, label }) {
   );
 }
 
-function Header({ events, error, user, onLogout, onAddDevice }) {
-  const { s } = useTheme();
+// 알림 버튼 글자. unsupported(푸시 안 되는 브라우저)면 버튼을 숨긴다.
+const ALERT_LABEL = { on: 'ALERT ON', off: 'ALERT OFF', denied: 'ALERT 차단됨', 'ios-install': 'ALERT' };
+
+function Header({ events, error, user, onLogout, onAddDevice, alert, onAlert }) {
+  const { C, s } = useTheme();
   const list = events ?? [];
   const unreviewed = useCountUp(list.filter((e) => e.status === 'new').length);
   const total = useCountUp(list.length);
@@ -78,6 +82,11 @@ function Header({ events, error, user, onLogout, onAddDevice }) {
       <View style={s.userRow}>
         <Text style={s.userName}>{user.displayName ?? user.email}</Text>
         <View style={{ flexDirection: 'row', gap: 18 }}>
+          {ALERT_LABEL[alert] && (
+            <Pressable onPress={onAlert} hitSlop={8}>
+              <Text style={[s.logout, alert === 'on' && { color: C.green }]}>{ALERT_LABEL[alert]}</Text>
+            </Pressable>
+          )}
           <Pressable onPress={onAddDevice} hitSlop={8}>
             <Text style={s.logout}>+ DEVICE</Text>
           </Pressable>
@@ -188,6 +197,30 @@ function Events({ user, onLogout }) {
   useEffect(() => { api('/api/devices').then(setDevices).catch(() => {}); }, []);
   const noDevice = devices?.length === 0;
 
+  // 푸시 알림 상태 + 알림을 눌러 들어오면 그 이벤트 상세를 연다
+  const [alert, setAlert] = useState(null);
+  useEffect(() => {
+    pushState().then(setAlert);
+    return onOpenEvent(setOpenId);
+  }, []);
+  const onAlert = async () => {
+    if (alert === 'ios-install') {
+      return window.alert('아이폰은 사파리의 공유 버튼 → "홈 화면에 추가"로 설치한 뒤, 홈 화면의 SafeWatch 에서 알림을 켜세요. (iOS 16.4 이상)');
+    }
+    if (alert === 'denied') return window.alert('알림이 차단되어 있습니다. 브라우저(또는 아이폰 설정 → 알림)에서 SafeWatch 알림을 허용해 주세요.');
+    if (alert === 'on') {
+      await disablePush();
+      return setAlert('off');
+    }
+    try {
+      await enablePush();
+      setAlert('on');
+    } catch (e) {
+      window.alert(e.message);
+      setAlert(await pushState());
+    }
+  };
+
   const load = useCallback(async () => {
     try {
       const data = await api('/api/events');
@@ -225,7 +258,8 @@ function Events({ user, onLogout }) {
         )}
         ListHeaderComponent={(
           <>
-            <Header events={events} error={error} user={user} onLogout={onLogout} onAddDevice={() => setAdding(true)} />
+            <Header events={events} error={error} user={user} onLogout={onLogout} onAddDevice={() => setAdding(true)}
+              alert={alert} onAlert={onAlert} />
             {(noDevice || adding) && (
               <DeviceRegister
                 onCancel={noDevice ? null : () => setAdding(false)}
@@ -272,7 +306,8 @@ export default function App() {
     api('/api/auth/me').then(setUser).catch(() => setScreen((s) => (s === 'restoring' ? 'landing' : s)));
   }, []);
 
-  const logout = () => { setToken(null); setUser(null); setScreen('landing'); };
+  // 로그아웃 전에 이 기기의 푸시 등록부터 지운다(토큰이 있어야 서버에 지울 수 있음) — 다음 사람에게 내 알림이 가지 않게
+  const logout = () => disablePush().finally(() => { setToken(null); setUser(null); setScreen('landing'); });
   // 토큰이 만료되면 소개 화면이 아니라 바로 로그인 화면으로
   setOnExpired(() => { setUser(null); setScreen('login'); });
 
