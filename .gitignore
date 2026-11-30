@@ -34,3 +34,6 @@ yarn-error.*
 *.tsbuildinfo
 /ios
 /android
+
+# Firebase 안드로이드 설정 — 저장소가 공개라 올리지 않는다. 빌드는 EAS 비밀 파일(GOOGLE_SERVICES_JSON)로 받는다
+google-services.json

@@ -7,7 +7,8 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "kr.co.safewatch.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -15,13 +16,27 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "package": "kr.co.safewatch.app",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-video"
-    ]
+      "expo-video",
+      [
+        "expo-notifications",
+        {
+          "color": "#E82127"
+        }
+      ]
+    ],
+    "owner": "jmk1125s-team",
+    "extra": {
+      "eas": {
+        "projectId": "5a8e3e73-704a-40c0-abcf-5b977d06935d"
+      }
+    }
   }
 }
