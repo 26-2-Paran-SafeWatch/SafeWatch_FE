@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Animated, Easing, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { api, hasToken, setOnExpired, setToken } from './api';
 import { ND, formatTime, hhmm, levelOf, riskOf, statusOf, useLoop } from './common';
+import DeviceRegister from './DeviceRegister';
 import EventDetail from './EventDetail';
 import Landing from './Landing';
 import Login from './Login';
@@ -62,7 +63,7 @@ function Stat({ value, label }) {
   );
 }
 
-function Header({ events, error, user, onLogout }) {
+function Header({ events, error, user, onLogout, onAddDevice }) {
   const { s } = useTheme();
   const list = events ?? [];
   const unreviewed = useCountUp(list.filter((e) => e.status === 'new').length);
@@ -76,9 +77,14 @@ function Header({ events, error, user, onLogout }) {
       </View>
       <View style={s.userRow}>
         <Text style={s.userName}>{user.displayName ?? user.email}</Text>
-        <Pressable onPress={onLogout} hitSlop={8}>
-          <Text style={s.logout}>LOGOUT</Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 18 }}>
+          <Pressable onPress={onAddDevice} hitSlop={8}>
+            <Text style={s.logout}>+ DEVICE</Text>
+          </Pressable>
+          <Pressable onPress={onLogout} hitSlop={8}>
+            <Text style={s.logout}>LOGOUT</Text>
+          </Pressable>
+        </View>
       </View>
       {error && <ErrorBanner message={error} />}
       <View style={s.hero}>
@@ -173,8 +179,14 @@ function Events({ user, onLogout }) {
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [openId, setOpenId] = useState(null); // 상세 화면에 띄운 이벤트 id
+  const [devices, setDevices] = useState(null); // 내 장치. 서버는 내 장치가 보낸 이벤트만 준다
+  const [adding, setAdding] = useState(false); // + DEVICE 로 등록 카드를 연 상태
   const known = useRef(null); // 지금까지 받은 이벤트 id
   const fresh = useRef(new Set()); // 첫 로딩 이후에 새로 생긴 id
+
+  // 장치는 바뀔 일이 드물어 처음 한 번만 받는다(5초 갱신에 넣지 않음)
+  useEffect(() => { api('/api/devices').then(setDevices).catch(() => {}); }, []);
+  const noDevice = devices?.length === 0;
 
   const load = useCallback(async () => {
     try {
@@ -211,10 +223,25 @@ function Events({ user, onLogout }) {
         renderItem={({ item, index }) => (
           <EventCard event={item} index={index} fresh={fresh.current.has(item.id)} onPress={() => setOpenId(item.id)} />
         )}
-        ListHeaderComponent={<Header events={events} error={error} user={user} onLogout={onLogout} />}
+        ListHeaderComponent={(
+          <>
+            <Header events={events} error={error} user={user} onLogout={onLogout} onAddDevice={() => setAdding(true)} />
+            {(noDevice || adding) && (
+              <DeviceRegister
+                onCancel={noDevice ? null : () => setAdding(false)}
+                onDone={(device) => {
+                  // 같은 코드를 다시 등록하면(이름 변경) 기존 것을 갈아끼운다
+                  setDevices((list) => [...(list ?? []).filter((x) => x.id !== device.id), device]);
+                  setAdding(false);
+                  load(); // 등록 전에 그 장치가 보낸 이벤트까지 바로 보인다
+                }}
+              />
+            )}
+          </>
+        )}
         ListEmptyComponent={events === null
           ? !error && <Skeleton />
-          : <Text style={s.empty}>아직 감지된 위험이 없습니다.</Text>}
+          : <Text style={s.empty}>{noDevice ? '장치를 등록하면 감지된 위험이 여기에 표시됩니다.' : '아직 감지된 위험이 없습니다.'}</Text>}
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.dim} />}

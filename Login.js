@@ -5,7 +5,7 @@ import { api, setToken } from './api';
 import { ND } from './common';
 import { useTheme } from './styles';
 
-function Field({ label, ...props }) {
+export function Field({ label, ...props }) {
   const { C, l } = useTheme();
   const [focused, setFocused] = useState(false);
   return (
