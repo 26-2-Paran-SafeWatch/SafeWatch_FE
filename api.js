@@ -1,13 +1,22 @@
+import { Platform } from 'react-native';
+
 // 백엔드 서버 주소 (도메인 + https, 2026-11-19). 바꿀 일이 생기면 여기 한 곳만 고친다.
 // 코드를 안 고치고 바꾸려면 실행할 때 덮어쓴다:  EXPO_PUBLIC_API_URL=https://새주소 npx expo start
 // 웹 배포 빌드는 EXPO_PUBLIC_API_URL="" 로 만든다 → 화면과 같은 주소의 /api 로 요청 (nginx 가 넘겨줌)
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://safewatch.co.kr';
+// 이용약관·개인정보처리방침 (frontend/public/terms.html, 웹과 같은 서버)
+export const TERMS_URL = `${API_URL}/terms.html`;
 
 // 로그인하면 받은 토큰. 이후 요청에 자동으로 붙는다.
-// 웹은 브라우저 저장소에도 둬서 새로고침해도 로그인이 유지된다(토큰 2시간 만료는 그대로).
-// ponytail: 폰 앱은 localStorage 가 없어 메모리에만 둔다 → 앱을 끄면 로그아웃. 필요하면 expo-secure-store.
+// 저장소에도 둬서 새로고침·앱을 껐다 켜도 로그인이 유지된다(토큰 2시간 만료는 그대로).
+// 웹은 브라우저 저장소, 폰 앱은 기기 보안 저장소(안드로이드 키스토어·아이폰 키체인 — 다른 앱이 못 읽음).
+function tokenStore() {
+  if (Platform.OS === 'web') return globalThis.localStorage ?? null;
+  const SecureStore = require('expo-secure-store');
+  return { getItem: SecureStore.getItem, setItem: SecureStore.setItem, removeItem: SecureStore.deleteItemAsync };
+}
 let store = null;
-try { store = globalThis.localStorage ?? null; } catch { /* 저장소를 막은 브라우저 */ }
+try { store = tokenStore(); } catch { /* 저장소를 막은 브라우저 */ }
 let token = store?.getItem('safewatch.token') ?? null;
 export const hasToken = () => !!token;
 export const setToken = (t) => {
@@ -40,6 +49,8 @@ export async function api(path, options = {}) {
     onExpired();
     throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요');
   }
+  // nginx 가 로그인·가입 시도를 IP 당 분당 10번으로 막는다(무차별 대입 방지). 본문이 JSON 이 아니라 여기서 문구를 정한다
+  if (res.status === 429) throw new Error('시도가 너무 많습니다. 1분 뒤 다시 시도해 주세요');
   if (!res.ok) {
     const fieldError = body?.errors && Object.values(body.errors)[0];
     throw new Error(fieldError ?? body?.detail ?? `요청 실패 (${res.status})`);

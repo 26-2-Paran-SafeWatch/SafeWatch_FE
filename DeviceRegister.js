@@ -1,6 +1,6 @@
 // 내 장치 카드 — 등록한 장치 목록(해제) + 새 장치 등록. 장치가 하나도 없으면 목록 위에 뜨고, 헤더의 DEVICES 로도 연다.
 // 장치 코드 = 라즈베리파이 설정의 device_id (예: safewatch-dev-001). 서버가 모르는 코드는 등록되지 않는다(404).
-// 등록하면 그 장치가 전에 보낸 이벤트까지 보이고, 해제하면 목록에서 빠지고 알림도 멈춘다(이벤트는 지워지지 않음).
+// 등록하면 그 장치가 전에 보낸 이벤트까지 보이고, 해제하면 알림이 멈추고 그 장치의 기록·영상이 지워진다(다음 주인에게 안 보이게).
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { api } from './api';
@@ -23,14 +23,17 @@ function DeviceRow({ device, onReleased }) {
     }
   };
   return (
-    <View style={[s.cardRow, { paddingVertical: 12, borderBottomWidth: 1, borderColor: C.line }]}>
-      <View style={s.body}>
-        <Text style={[s.riskType, { fontSize: 16 }]}>{device.name}</Text>
-        <Text style={[s.meta, { marginTop: 2 }]}>{device.code}</Text>
+    <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderColor: C.line }}>
+      <View style={s.cardRow}>
+        <View style={s.body}>
+          <Text style={[s.riskType, { fontSize: 16 }]}>{device.name}</Text>
+          <Text style={[s.meta, { marginTop: 2 }]}>{device.code}</Text>
+        </View>
+        <Pressable onPress={release} disabled={busy} hitSlop={8}>
+          <Text style={[s.logout, { color: confirm ? C.red : C.dim }]}>{busy ? '…' : confirm ? '정말 해제' : '해제'}</Text>
+        </Pressable>
       </View>
-      <Pressable onPress={release} disabled={busy} hitSlop={8}>
-        <Text style={[s.logout, { color: confirm ? C.red : C.dim }]}>{busy ? '…' : confirm ? '정말 해제' : '해제'}</Text>
-      </Pressable>
+      {confirm && <Text style={[s.meta, { color: C.red }]}>해제하면 이 장치의 감지 기록과 영상이 삭제됩니다.</Text>}
     </View>
   );
 }

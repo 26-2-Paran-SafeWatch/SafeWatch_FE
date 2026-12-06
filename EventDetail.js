@@ -1,7 +1,7 @@
 // 이벤트를 눌렀을 때 오른쪽에서 밀려 들어오는 상세 화면. 영상 + 감지 정보 + 신고·무시 버튼.
 // 영상 보관·파기 규칙은 서버가 지킨다(노션 9,10주차). 이 화면은 남은 기간을 보여주고 파기 전에 경고만 한다.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, BackHandler, Easing, Linking, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { api } from './api';
@@ -9,8 +9,11 @@ import { ND, formatTime, levelOf, reasonsOf, riskOf, statusOf, useLoop } from '.
 import { useTheme } from './styles';
 
 // "15초 · 1280x720 · 블러 처리됨"
-const clipSummary = (c) => [c.duration_sec && `${c.duration_sec}초`, c.resolution, c.blurred && '블러 처리됨']
+const clipSummary = (c) => [c.duration_sec && `${c.duration_sec}초`, c.resolution, c.blurred ? '블러 처리됨' : c.blurred === false && '블러 미처리']
   .filter(Boolean).join(' · ');
+
+// 카카오맵 지도 링크 — 앱 키 없이 열린다(웹은 새 탭, 폰은 카카오맵 앱이나 브라우저)
+const mapUrl = (e) => `https://map.kakao.com/link/map/${encodeURIComponent('위험 감지 위치')},${e.latitude},${e.longitude}`;
 
 function Video({ event }) {
   const { d } = useTheme();
@@ -39,6 +42,10 @@ function Video({ event }) {
         <Animated.View style={[d.recDot, { opacity: blink.interpolate({ inputRange: [0, 1], outputRange: [1, 0.15] }) }]} />
         <Text style={d.recText}>REC · {formatTime(event.detectedAt)}</Text>
       </View>
+      {/* 번호판·얼굴이 가려지지 않은 원본 — 신고 외의 곳에 공유하지 않도록 알린다 */}
+      {event.videoUrl && event.clip?.blurred === false && (
+        <View style={d.blur} pointerEvents="none"><Text style={d.blurText}>블러 미처리</Text></View>
+      )}
       {status === 'loading' && !failed && <Text style={d.videoMsg}>LOADING</Text>}
       {deleted && (
         <View style={d.videoFail}>
@@ -53,10 +60,10 @@ function Video({ event }) {
           {event.clip && <Text style={d.videoUrl}>{clipSummary(event.clip)}</Text>}
         </View>
       )}
+      {/* 서명된 영상 주소는 화면에 띄우지 않는다(1시간 동안 누구나 열 수 있는 주소라 스크린샷에 남으면 안 됨) */}
       {event.videoUrl && status === 'error' && (
         <View style={d.videoFail}>
           <Text style={d.videoMsg}>영상을 불러올 수 없습니다</Text>
-          <Text style={d.videoUrl} numberOfLines={1}>{event.videoUrl}</Text>
         </View>
       )}
     </View>
@@ -127,13 +134,15 @@ function ConfirmPurge({ visible, onCancel, onConfirm }) {
   );
 }
 
-function Info({ label, value }) {
+// onPress 를 주면 줄 전체를 누를 수 있다(글자만 누르게 하면 손가락으로 맞히기 작다)
+function Info({ label, value, onPress }) {
   const { d } = useTheme();
+  const Row = onPress ? Pressable : View;
   return (
-    <View style={d.infoRow}>
+    <Row style={d.infoRow} onPress={onPress}>
       <Text style={d.infoLabel}>{label}</Text>
-      <Text style={d.infoValue}>{value}</Text>
-    </View>
+      <Text style={[d.infoValue, onPress && d.link]}>{value}</Text>
+    </Row>
   );
 }
 
@@ -171,11 +180,14 @@ export default function EventDetail({ event, device, onBack, onChange }) {
     return () => sub.remove();
   }, []);
 
+  // 신고는 기록이 남는 /api/reports(누가·언제), 무시·되돌리기는 상태만 바꾼다
   const setStatus = async (next) => {
     setBusy(next);
     setError(null);
     try {
-      onChange(await api(`/api/events/${event.id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) }));
+      onChange(next === 'reported'
+        ? (await api('/api/reports', { method: 'POST', body: JSON.stringify({ eventId: event.id }) })).event
+        : await api(`/api/events/${event.id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) }));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -217,10 +229,10 @@ export default function EventDetail({ event, device, onBack, onChange }) {
           <Info label="SPEED" value={event.speedKmh != null ? `${Math.round(event.speedKmh)} km/h (내 차)` : '-'} />
           <Info label="DETECTED" value={formatTime(event.detectedAt)} />
           <Info label="RECEIVED" value={formatTime(event.receivedAt)} />
-          <Info
-            label="LOCATION"
-            value={event.latitude != null ? `${event.latitude.toFixed(4)}, ${event.longitude.toFixed(4)}` : '위치 없음'}
-          />
+          {event.latitude != null ? (
+            <Info label="LOCATION" value={`${event.latitude.toFixed(4)}, ${event.longitude.toFixed(4)}  지도 ›`}
+              onPress={() => Linking.openURL(mapUrl(event))} />
+          ) : <Info label="LOCATION" value="위치 없음" />}
           <Info label="DEVICE" value={device ? `${device.name} · ${device.code}` : '-'} />
         </View>
 

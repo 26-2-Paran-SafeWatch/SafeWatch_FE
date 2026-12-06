@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Animated, Easing, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
-import { api, hasToken, setOnExpired, setToken } from './api';
+import { Animated, Easing, FlatList, Linking, Pressable, RefreshControl, Text, View } from 'react-native';
+import { TERMS_URL, api, hasToken, setOnExpired, setToken } from './api';
 import { ND, formatTime, hhmm, levelOf, riskOf, statusOf, useLoop } from './common';
 import DeviceRegister from './DeviceRegister';
 import EventDetail from './EventDetail';
@@ -113,6 +113,35 @@ function Header({ events, error, user, onLogout, onAddDevice, alert, onAlert }) 
   );
 }
 
+// 맨 아래 — 약관 링크와 회원 탈퇴(두 번 눌러야 실행)
+function Footer({ onDeleted }) {
+  const { C, s } = useTheme();
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const remove = async () => {
+    if (!confirm) return setConfirm(true);
+    setBusy(true);
+    try {
+      await disablePush().catch(() => {});
+      await api('/api/auth/me', { method: 'DELETE' });
+      onDeleted();
+    } catch (e) {
+      window.alert(e.message);
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+  return (
+    <View style={{ alignItems: 'center', marginTop: 40, gap: 14 }}>
+      <Text style={s.logout} onPress={() => Linking.openURL(TERMS_URL)}>이용약관 · 개인정보처리방침</Text>
+      {confirm && <Text style={[s.meta, { color: C.red, textAlign: 'center' }]}>계정과 내 장치의 감지 기록·영상·신고 기록이 모두 삭제되며 되돌릴 수 없습니다.</Text>}
+      <Pressable onPress={remove} disabled={busy} hitSlop={8}>
+        <Text style={[s.logout, { color: confirm ? C.red : C.faint }]}>{busy ? '…' : confirm ? '정말 탈퇴' : '회원 탈퇴'}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function Skeleton() {
   const { s } = useTheme();
   const v = useLoop(700);
@@ -182,7 +211,7 @@ function EventCard({ event, index, fresh, deviceName, onPress }) {
   );
 }
 
-function Events({ user, onLogout }) {
+function Events({ user, onLogout, onDeleted }) {
   const { C, s } = useTheme();
   const [events, setEvents] = useState(null); // null = 아직 한 번도 못 받음 (로딩 중)
   const [error, setError] = useState(null);
@@ -274,7 +303,7 @@ function Events({ user, onLogout }) {
                 }}
                 onReleased={(device) => {
                   setDevices((list) => list.filter((x) => x.id !== device.id));
-                  setEvents((list) => list?.filter((e) => e.deviceId !== device.id) ?? list);
+                  setEvents((list) => list?.filter((e) => e.deviceId !== device.id) ?? list); // 서버에서도 지워졌다
                 }}
               />
             )}
@@ -283,6 +312,7 @@ function Events({ user, onLogout }) {
         ListEmptyComponent={events === null
           ? !error && <Skeleton />
           : <Text style={s.empty}>{noDevice ? '장치를 등록하면 감지된 위험이 여기에 표시됩니다.' : '아직 감지된 위험이 없습니다.'}</Text>}
+        ListFooterComponent={<Footer onDeleted={onDeleted} />}
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.dim} />}
@@ -316,12 +346,13 @@ export default function App() {
 
   // 로그아웃 전에 이 기기의 푸시 등록부터 지운다(토큰이 있어야 서버에 지울 수 있음) — 다음 사람에게 내 알림이 가지 않게
   const logout = () => disablePush().finally(() => { setToken(null); setUser(null); setScreen('landing'); });
+  const deleted = () => { setToken(null); setUser(null); setScreen('landing'); };
   // 토큰이 만료되면 소개 화면이 아니라 바로 로그인 화면으로
   setOnExpired(() => { setUser(null); setScreen('login'); });
 
   return (
     <ThemeContext.Provider value={THEMES[mode]}>
-      {user ? <Events user={user} onLogout={logout} />
+      {user ? <Events user={user} onLogout={logout} onDeleted={deleted} />
         : screen === 'restoring' ? null
         : screen === 'login' ? <Login onBack={() => setScreen('landing')} onLogin={setUser} />
         : <Landing onStart={() => setScreen('login')} />}

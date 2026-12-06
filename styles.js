@@ -129,6 +129,8 @@ function build(C) {
     rec: { position: 'absolute', top: 14, left: 16, flexDirection: 'row', alignItems: 'center', gap: 7 },
     recDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.red },
     recText: { ...label, color: '#f5f5f7', fontSize: 10, letterSpacing: 2 }, // 영상 칸은 늘 검정
+    blur: { position: 'absolute', top: 10, right: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1, borderColor: C.amber },
+    blurText: { ...label, color: C.amber, fontSize: 10, letterSpacing: 1 },
 
     info: { marginTop: 28, marginBottom: 28, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.line },
     infoRow: {
@@ -137,6 +139,7 @@ function build(C) {
     },
     infoLabel: { ...label, color: C.faint, fontSize: 10 },
     infoValue: { ...t, fontSize: 15, fontWeight: '400' },
+    link: { textDecorationLine: 'underline' },
 
     actions: { flexDirection: 'row', gap: 12 },
     finalNote: { ...t, color: C.dim, fontSize: 13, textAlign: 'center', flex: 1, paddingVertical: 18 },

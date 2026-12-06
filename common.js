@@ -32,17 +32,19 @@ export function riskOf(e) {
 }
 
 // 판단 근거 수치(indicators) → [이름, 값] 문장. AI 는 판단에 쓴 수치만 보내므로 있는 것만 보여준다.
+// AI 가 계산값을 그대로 보내서(3.003133570428143) 소수 첫째 자리까지만 보여준다. 값이 null 인 수치는 뺀다.
+const r1 = (v) => Math.round(v * 10) / 10;
 const INDICATOR = {
-  lane_departure_duration_sec: (v) => ['차선 걸침 지속', `${v}초`],
+  lane_departure_duration_sec: (v) => ['차선 걸침 지속', `${r1(v)}초`],
   lane_offset_max_ratio: (v) => ['최대 차선 침범', `차로 폭의 ${Math.round(v * 100)}%`],
   direction_changes_count: (v) => ['좌우 방향 전환', `${v}회`],
-  lateral_velocity_peak_mps: (v) => ['최대 횡이동 속도', `${v} m/s`],
-  drift_duration_sec: (v) => ['한쪽 쏠림 지속', `${v}초`],
+  lateral_velocity_peak_mps: (v) => ['최대 횡이동 속도', `${r1(v)} m/s`],
+  drift_duration_sec: (v) => ['한쪽 쏠림 지속', `${r1(v)}초`],
   // 팽창률의 역수가 최소 TTC(충돌까지 남은 시간) — AI 문서 5.1
   expansion_rate_peak_per_sec: (v) => ['최소 충돌 여유 시간', v > 0 ? `${(1 / v).toFixed(1)}초` : '-'],
 };
 export const reasonsOf = (e) => Object.entries(e.indicators ?? {})
-  .filter(([k]) => INDICATOR[k])
+  .filter(([k, v]) => INDICATOR[k] && typeof v === 'number')
   .map(([k, v]) => INDICATOR[k](v));
 
 // 웹에는 네이티브 애니메이션 모듈이 없어서 JS 로 돌린다.

@@ -1,7 +1,7 @@
 // 로그인 · 회원가입 화면. 아래 문구를 누르면 두 모드가 바뀐다.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
-import { api, setToken } from './api';
+import { Animated, Easing, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { TERMS_URL, api, setToken } from './api';
 import { ND } from './common';
 import { useTheme } from './styles';
 
@@ -99,6 +99,13 @@ export default function Login({ onBack, onLogin }) {
             </View>
           )}
         </Pressable>
+
+        {signup && (
+          <Text style={[l.switch, { fontSize: 12, marginTop: 14 }]}>
+            가입하면 <Text style={l.switchLink} onPress={() => Linking.openURL(TERMS_URL)}>이용약관·개인정보처리방침</Text>에 동의하게 됩니다.
+            {'\n'}영상은 2주 뒤 자동 삭제됩니다.
+          </Text>
+        )}
 
         <Pressable onPress={switchMode} hitSlop={8}>
           <Text style={l.switch}>
